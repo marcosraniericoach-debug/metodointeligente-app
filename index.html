@@ -1,0 +1,1521 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, collection, doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
+
+// Substituto para lucide-react para evitar erro de importação
+const icons = {
+  Save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+  Brain: '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/>',
+  Calendar: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>',
+  Plus: '<line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/>',
+  Trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  ChevronLeft: '<polyline points="15 18 9 12 15 6"/>',
+  ChevronRight: '<polyline points="9 18 15 12 9 6"/>',
+  CheckCircle2: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  AlertCircle: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  Loader2: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  Inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  CalendarDays: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+  ArrowRight: '<line x1="5" x2="19" y1="12" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+  Sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
+  CalendarClock: '<path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.25V14"/><path d="M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/>',
+  Repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  LifeBuoy: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="4.93" x2="9.17" y1="4.93" y2="9.17"/><line x1="14.83" x2="19.07" y1="14.83" y2="19.07"/><line x1="14.83" x2="19.07" y1="9.17" y2="4.93"/><line x1="14.83" x2="9.17" y1="9.17" y2="14.83"/>',
+  X: '<line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/>',
+  Lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  Target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  LayoutTemplate: '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/>',
+  Copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'
+};
+
+const Icon = ({ name, className, title }) => {
+  const html = title ? `<title>${title}</title>${icons[name]}` : icons[name];
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className || "w-6 h-6"} dangerouslySetInnerHTML={{ __html: html }} />
+  );
+};
+
+const Save = (props) => <Icon name="Save" {...props} />;
+const Brain = (props) => <Icon name="Brain" {...props} />;
+const Calendar = (props) => <Icon name="Calendar" {...props} />;
+const Plus = (props) => <Icon name="Plus" {...props} />;
+const Trash2 = (props) => <Icon name="Trash2" {...props} />;
+const ChevronLeft = (props) => <Icon name="ChevronLeft" {...props} />;
+const ChevronRight = (props) => <Icon name="ChevronRight" {...props} />;
+const CheckCircle2 = (props) => <Icon name="CheckCircle2" {...props} />;
+const AlertCircle = (props) => <Icon name="AlertCircle" {...props} />;
+const Loader2 = (props) => <Icon name="Loader2" {...props} />;
+const Inbox = (props) => <Icon name="Inbox" {...props} />;
+const CalendarDays = (props) => <Icon name="CalendarDays" {...props} />;
+const ArrowRight = (props) => <Icon name="ArrowRight" {...props} />;
+const Sparkles = (props) => <Icon name="Sparkles" {...props} />;
+const CalendarClock = (props) => <Icon name="CalendarClock" {...props} />;
+const Repeat = (props) => <Icon name="Repeat" {...props} />;
+const LifeBuoy = (props) => <Icon name="LifeBuoy" {...props} />;
+const X = (props) => <Icon name="X" {...props} />;
+const Lightbulb = (props) => <Icon name="Lightbulb" {...props} />;
+const Target = (props) => <Icon name="Target" {...props} />;
+const LayoutTemplate = (props) => <Icon name="LayoutTemplate" {...props} />;
+const Copy = (props) => <Icon name="Copy" {...props} />;
+
+// ==========================================
+// CONFIGURAÇÃO DO FIREBASE
+// ==========================================
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+const app = Object.keys(firebaseConfig).length > 0 ? initializeApp(firebaseConfig) : null;
+const auth = app ? getAuth(app) : null;
+const db = app ? getFirestore(app) : null;
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+// ==========================================
+// HELPERS & ESTRUTURAS INICIAIS
+// ==========================================
+const getEmptyFPA = () => ({
+  foco: '',
+  proposito: ['', '', ''],
+  prioridades: ['', '', '', '', ''],
+  prioridadesConcluidas: [false, false, false, false, false],
+  evitar: '',
+  solucao: '',
+  extras: [],
+  nota: 5,
+  aprendizado: '',
+  gratidoes: ['', '', '']
+});
+
+const getEmptyCiclo = () => ({
+  area1: { nome: '', tarefas: [] }, // Manutenção
+  area2: { nome: '', tarefas: [] }, // Manutenção
+  area3: { nome: '', tarefas: [] }, // Evolução
+  area4: { nome: 'Diversos', tarefas: [] } // Diversos
+});
+
+const getEmptyDRD = () => ({
+  tarefas: [], // { id, texto, blocoId }
+  blocos: [], // { id, nome }
+  distribuicao: {} // { 'segunda-manha': 'blocoId' }
+});
+
+const formatDate = (date) => {
+  const d = new Date(date);
+  const offset = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - offset).toISOString().split('T')[0];
+};
+
+// Cálculo do número da semana (ISO 8601)
+const getWeekNumber = (d) => {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1));
+  return Math.ceil((((date - yearStart) / 86400000) + 1)/7);
+};
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [activeTab, setActiveTab] = useState('drd'); // 'drd', 'dtq', 'ciclo', 'agenda', 'fpa'
+  
+  // Datas e Chaves
+  const [currentDate, setCurrentDate] = useState(formatDate(new Date()));
+  const currentWeek = getWeekNumber(new Date(currentDate));
+  const currentYear = new Date(currentDate).getFullYear();
+  const weekKey = `${currentYear}-W${currentWeek}`;
+
+  // Estados dos Dados (Memória/Tela)
+  const [dtqList, setDtqList] = useState([]);
+  const [fpaData, setFpaData] = useState(getEmptyFPA());
+  const [cicloData, setCicloData] = useState(getEmptyCiclo());
+  const [agendaList, setAgendaList] = useState([]);
+  const [drdData, setDrdData] = useState(getEmptyDRD());
+  
+  // Lista da Paz (SOS)
+  const [listaDaPaz, setListaDaPaz] = useState([]);
+  const [isSosOpen, setIsSosOpen] = useState(false);
+  
+  // Estados da Agenda
+  const [agendaCurrentMonth, setAgendaCurrentMonth] = useState(new Date(currentYear, new Date(currentDate).getMonth(), 1));
+  const [agendaSelectedDate, setAgendaSelectedDate] = useState(currentDate);
+  const [newEvent, setNewEvent] = useState({ title: '', recurring: 'none' });
+
+  // Estados de UI e Salvamento
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  
+  // Auto-save Refs (Impede loop de sincronização com o Firebase)
+  const remoteData = useRef({
+    dtq: null,
+    ciclo: { key: null, data: null },
+    fpa: { key: null, data: null },
+    agenda: null,
+    paz: null,
+    drd: null
+  });
+
+  // ==========================================
+  // ESTADOS DO GEMINI (IA)
+  // ==========================================
+  const [aiResponse, setAiResponse] = useState('');
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const [isBreakingDown, setBreakingDown] = useState({});
+  const [isSuggestingTasks, setIsSuggestingTasks] = useState({});
+  const [isPredictingBattle, setIsPredictingBattle] = useState(false);
+
+  // Novos Estados IA
+  const [dtqPriorities, setDtqPriorities] = useState([]);
+  const [isDtqAiLoading, setIsDtqAiLoading] = useState(false);
+  
+  const [fpaInsight, setFpaInsight] = useState('');
+  const [isFpaInsightLoading, setIsFpaInsightLoading] = useState(false);
+  
+  const [sosAiMessage, setSosAiMessage] = useState('');
+  const [isSosAiLoading, setIsSosAiLoading] = useState(false);
+
+  // ==========================================
+  // AUTENTICAÇÃO E LISTENERS FIRESTORE
+  // ==========================================
+  useEffect(() => {
+    if (!auth) return;
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error("Erro na autenticação Firebase:", err);
+      }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, setUser);
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!user || !db) return;
+
+    const dtqRef = doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'meu-dtq');
+    const unsubDtq = onSnapshot(dtqRef, (docSnap) => {
+      const data = docSnap.exists() && docSnap.data().list ? docSnap.data().list : [];
+      remoteData.current.dtq = JSON.stringify(data);
+      setDtqList(data);
+    }, (error) => console.error("Erro ao escutar DTQ: ", error));
+
+    const fpaRef = doc(db, 'artifacts', appId, 'users', user.uid, 'fpas', currentDate);
+    const unsubFpa = onSnapshot(fpaRef, (docSnap) => {
+      const data = docSnap.exists() ? docSnap.data() : getEmptyFPA();
+      remoteData.current.fpa = { key: currentDate, data: JSON.stringify(data) };
+      setFpaData(data);
+    }, (error) => console.error("Erro ao escutar FPA: ", error));
+
+    const cicloRef = doc(db, 'artifacts', appId, 'users', user.uid, 'ciclos', weekKey);
+    const unsubCiclo = onSnapshot(cicloRef, (docSnap) => {
+      const data = docSnap.exists() ? docSnap.data() : getEmptyCiclo();
+      remoteData.current.ciclo = { key: weekKey, data: JSON.stringify(data) };
+      setCicloData(data);
+    }, (error) => console.error("Erro ao escutar Ciclo: ", error));
+
+    const agendaRef = doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'minha-agenda');
+    const unsubAgenda = onSnapshot(agendaRef, (docSnap) => {
+      const data = docSnap.exists() && docSnap.data().list ? docSnap.data().list : [];
+      remoteData.current.agenda = JSON.stringify(data);
+      setAgendaList(data);
+    }, (error) => console.error("Erro ao escutar Agenda: ", error));
+
+    const pazRef = doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'lista-da-paz');
+    const unsubPaz = onSnapshot(pazRef, (docSnap) => {
+      const data = docSnap.exists() && docSnap.data().list ? docSnap.data().list : [];
+      remoteData.current.paz = JSON.stringify(data);
+      setListaDaPaz(data);
+    }, (error) => console.error("Erro ao escutar Lista da Paz: ", error));
+
+    const drdRef = doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'meu-drd');
+    const unsubDrd = onSnapshot(drdRef, (docSnap) => {
+      const data = docSnap.exists() ? docSnap.data() : getEmptyDRD();
+      remoteData.current.drd = JSON.stringify(data);
+      setDrdData(data);
+    }, (error) => console.error("Erro ao escutar DRD: ", error));
+
+    return () => { unsubDtq(); unsubFpa(); unsubCiclo(); unsubAgenda(); unsubPaz(); unsubDrd(); };
+  }, [user, currentDate, weekKey, db, appId]);
+
+  // Limpa estados IA ao trocar contextos
+  useEffect(() => {
+    setAiResponse(''); setAiError(''); setDtqPriorities([]); setFpaInsight(''); setSosAiMessage('');
+  }, [currentDate, activeTab]);
+
+  // ==========================================
+  // AUTO-SAVE GATILHOS (DEBOUNCED)
+  // ==========================================
+  useEffect(() => {
+    if (!user || !db || remoteData.current.dtq === null) return;
+    const currentStr = JSON.stringify(dtqList);
+    if (currentStr !== remoteData.current.dtq) {
+      setIsSaving(true);
+      const timer = setTimeout(async () => {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'meu-dtq'), { list: dtqList });
+          remoteData.current.dtq = currentStr;
+        } catch(e) { console.error(e); } finally { setIsSaving(false); }
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [dtqList, user, db, appId]);
+
+  useEffect(() => {
+    if (!user || !db || !remoteData.current.ciclo || remoteData.current.ciclo.key !== weekKey) return;
+    const currentStr = JSON.stringify(cicloData);
+    if (currentStr !== remoteData.current.ciclo.data) {
+      setIsSaving(true);
+      const timer = setTimeout(async () => {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'ciclos', weekKey), cicloData);
+          remoteData.current.ciclo.data = currentStr;
+        } catch(e) { console.error(e); } finally { setIsSaving(false); }
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [cicloData, weekKey, user, db, appId]);
+
+  useEffect(() => {
+    if (!user || !db || !remoteData.current.fpa || remoteData.current.fpa.key !== currentDate) return;
+    const currentStr = JSON.stringify(fpaData);
+    if (currentStr !== remoteData.current.fpa.data) {
+      setIsSaving(true);
+      const timer = setTimeout(async () => {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'fpas', currentDate), fpaData);
+          remoteData.current.fpa.data = currentStr;
+        } catch(e) { console.error(e); } finally { setIsSaving(false); }
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [fpaData, currentDate, user, db, appId]);
+
+  useEffect(() => {
+    if (!user || !db || remoteData.current.agenda === null) return;
+    const currentStr = JSON.stringify(agendaList);
+    if (currentStr !== remoteData.current.agenda) {
+      setIsSaving(true);
+      const timer = setTimeout(async () => {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'minha-agenda'), { list: agendaList });
+          remoteData.current.agenda = currentStr;
+        } catch(e) { console.error(e); } finally { setIsSaving(false); }
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [agendaList, user, db, appId]);
+
+  useEffect(() => {
+    if (!user || !db || remoteData.current.paz === null) return;
+    const currentStr = JSON.stringify(listaDaPaz);
+    if (currentStr !== remoteData.current.paz) {
+      setIsSaving(true);
+      const timer = setTimeout(async () => {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'lista-da-paz'), { list: listaDaPaz });
+          remoteData.current.paz = currentStr;
+        } catch(e) { console.error(e); } finally { setIsSaving(false); }
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [listaDaPaz, user, db, appId]);
+
+  useEffect(() => {
+    if (!user || !db || remoteData.current.drd === null) return;
+    const currentStr = JSON.stringify(drdData);
+    if (currentStr !== remoteData.current.drd) {
+      setIsSaving(true);
+      const timer = setTimeout(async () => {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'dados', 'meu-drd'), drdData);
+          remoteData.current.drd = currentStr;
+        } catch(e) { console.error(e); } finally { setIsSaving(false); }
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [drdData, user, db, appId]);
+
+  const updateListaDaPaz = (newList) => {
+    setListaDaPaz(newList);
+  };
+
+  const removePazItem = (idx) => {
+    updateListaDaPaz(listaDaPaz.filter((_, i) => i !== idx));
+    setSaveMessage('✨ Tarefa resolvida! Menos um peso, mais paz.');
+    setTimeout(() => setSaveMessage(''), 3000);
+  };
+
+  // ==========================================
+  // FUNÇÕES BASE: DTQ, CICLO, FPA, AGENDA
+  // ==========================================
+  const addDtqItem = () => setDtqList(prev => [...prev, '']);
+  const updateDtqItem = (idx, val) => setDtqList(prev => prev.map((item, i) => i === idx ? val : item));
+  const removeDtqItem = (idx) => setDtqList(prev => prev.filter((_, i) => i !== idx));
+
+  const copyDtqList = () => {
+    const validItems = dtqList.filter(item => item.trim() !== '');
+    if (validItems.length === 0) {
+      setSaveMessage('⚠️ O D.T.Q. está vazio!');
+      setTimeout(() => setSaveMessage(''), 3000);
+      return;
+    }
+    const textToCopy = validItems.map(item => `- ${item}`).join('\n');
+    
+    const textArea = document.createElement("textarea");
+    textArea.value = textToCopy;
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+      document.execCommand('copy');
+      setSaveMessage('📋 Lista copiada com sucesso!');
+    } catch (err) {
+      console.error('Erro ao copiar', err);
+      setSaveMessage('⚠️ Erro ao copiar a lista.');
+    }
+    document.body.removeChild(textArea);
+    setTimeout(() => setSaveMessage(''), 3000);
+  };
+
+  const handleDtqPaste = (e, idx) => {
+    const paste = (e.clipboardData || window.clipboardData).getData('text');
+    if (paste.includes('\n')) {
+      e.preventDefault();
+      const lines = paste.split(/\r?\n/).map(line => line.trim()).filter(line => line !== '');
+      if (lines.length > 0) {
+        setDtqList(prev => {
+          const newList = [...prev];
+          newList[idx] = lines[0]; // Atualiza o atual com a primeira linha
+          newList.splice(idx + 1, 0, ...lines.slice(1)); // Insere o resto depois
+          return newList;
+        });
+        setSaveMessage(`✨ ${lines.length} tarefas coladas em lote!`);
+        setTimeout(() => setSaveMessage(''), 3000);
+      }
+    }
+  };
+
+  const changeWeek = (offset) => {
+    const dateObj = new Date(currentDate);
+    dateObj.setDate(dateObj.getDate() + (offset * 7));
+    setCurrentDate(formatDate(dateObj));
+  };
+  const handleCicloNameChange = (areaId, value) => setCicloData(prev => ({ ...prev, [areaId]: { ...prev[areaId], nome: value } }));
+  const addCicloTask = (areaId) => setCicloData(prev => ({ ...prev, [areaId]: { ...prev[areaId], tarefas: [...prev[areaId].tarefas, ''] } }));
+  const updateCicloTask = (areaId, idx, val) => setCicloData(prev => {
+    const newTarefas = [...prev[areaId].tarefas]; newTarefas[idx] = val;
+    return { ...prev, [areaId]: { ...prev[areaId], tarefas: newTarefas } };
+  });
+  const removeCicloTask = (areaId, idx) => setCicloData(prev => {
+    const newTarefas = prev[areaId].tarefas.filter((_, i) => i !== idx);
+    return { ...prev, [areaId]: { ...prev[areaId], tarefas: newTarefas } };
+  });
+
+  const moveDtqToCiclo = async (dtqIdx, areaId) => {
+    const itemToMove = dtqList[dtqIdx];
+    if(!itemToMove.trim()) return;
+    const newList = dtqList.filter((_, i) => i !== dtqIdx);
+    setDtqList(newList);
+    setCicloData(prev => ({ ...prev, [areaId]: { ...prev[areaId], tarefas: [...prev[areaId].tarefas, itemToMove] } }));
+    setSaveMessage('✨ Movido para o Ciclo!');
+    setTimeout(() => setSaveMessage(''), 3000);
+  };
+
+  const moveCicloToDtq = async (areaId, taskIdx) => {
+    const taskToMove = cicloData[areaId].tarefas[taskIdx];
+    if (!taskToMove.trim()) return;
+
+    const newTarefas = cicloData[areaId].tarefas.filter((_, i) => i !== taskIdx);
+    const newCicloData = { ...cicloData, [areaId]: { ...cicloData[areaId], tarefas: newTarefas } };
+    const newDtqList = [...dtqList, taskToMove];
+
+    setCicloData(newCicloData);
+    setDtqList(newDtqList);
+    setSaveMessage('✨ Devolvido para o D.T.Q.');
+    setTimeout(() => setSaveMessage(''), 3000);
+  };
+
+  const moveCicloToFpa = async (areaId, taskIdx) => {
+    const taskToMove = cicloData[areaId].tarefas[taskIdx];
+    if (!taskToMove.trim()) return;
+
+    const emptySlotIdx = fpaData.prioridades.findIndex(p => !p.trim());
+    if (emptySlotIdx === -1) {
+      setSaveMessage('⚠️ A F.P.A. já tem 5 prioridades preenchidas!');
+      setTimeout(() => setSaveMessage(''), 3000);
+      return;
+    }
+
+    const newTarefas = cicloData[areaId].tarefas.filter((_, i) => i !== taskIdx);
+    const newCicloData = { ...cicloData, [areaId]: { ...cicloData[areaId], tarefas: newTarefas } };
+    
+    const newPrioridades = [...fpaData.prioridades];
+    newPrioridades[emptySlotIdx] = taskToMove;
+    
+    const newConcluidas = [...(fpaData.prioridadesConcluidas || [false, false, false, false, false])];
+    newConcluidas[emptySlotIdx] = false;
+
+    const newFpaData = { ...fpaData, prioridades: newPrioridades, prioridadesConcluidas: newConcluidas };
+
+    setCicloData(newCicloData);
+    setFpaData(newFpaData);
+    setSaveMessage('✨ Enviado para a F.P.A. do dia!');
+    setTimeout(() => setSaveMessage(''), 3000);
+  };
+
+  const moveFpaToCiclo = async (prioIdx, targetAreaId) => {
+    const taskToMove = fpaData.prioridades[prioIdx];
+    if (!taskToMove.trim()) return;
+
+    const newPrioridades = [...fpaData.prioridades];
+    newPrioridades[prioIdx] = ''; 
+    
+    const newConcluidas = [...(fpaData.prioridadesConcluidas || [false, false, false, false, false])];
+    newConcluidas[prioIdx] = false;
+
+    const newFpaData = { ...fpaData, prioridades: newPrioridades, prioridadesConcluidas: newConcluidas };
+
+    const newCicloData = { 
+      ...cicloData, 
+      [targetAreaId]: { 
+        ...cicloData[targetAreaId], 
+        tarefas: [...cicloData[targetAreaId].tarefas, taskToMove] 
+      } 
+    };
+
+    setFpaData(newFpaData);
+    setCicloData(newCicloData);
+    setSaveMessage('✨ Devolvido para o Ciclo Semanal.');
+    setTimeout(() => setSaveMessage(''), 3000);
+  };
+
+  const changeDate = (days) => {
+    const dateObj = new Date(currentDate); dateObj.setDate(dateObj.getDate() + days); setCurrentDate(formatDate(dateObj));
+  };
+
+  const handleFpaChange = (field, value) => setFpaData(prev => ({ ...prev, [field]: value }));
+  
+  const handleFpaArrayChange = (field, idx, val) => setFpaData(prev => {
+    const newArr = [...prev[field]]; newArr[idx] = val;
+    let extras = {};
+    if (field === 'prioridades' && val.trim() === '') {
+       const newConcluidas = [...(prev.prioridadesConcluidas || [false, false, false, false, false])];
+       newConcluidas[idx] = false;
+       extras.prioridadesConcluidas = newConcluidas;
+    }
+    return { ...prev, [field]: newArr, ...extras };
+  });
+
+  const toggleFpaPriority = (idx) => setFpaData(prev => {
+    const newConcluidas = [...(prev.prioridadesConcluidas || [false, false, false, false, false])];
+    newConcluidas[idx] = !newConcluidas[idx];
+    return { ...prev, prioridadesConcluidas: newConcluidas };
+  });
+
+  const addFpaExtra = () => setFpaData(prev => ({ ...prev, extras: [...prev.extras, ''] }));
+  const updateFpaExtra = (idx, val) => setFpaData(prev => { const n = [...prev.extras]; n[idx] = val; return { ...prev, extras: n }; });
+  const removeFpaExtra = (idx) => setFpaData(prev => ({ ...prev, extras: prev.extras.filter((_, i) => i !== idx) }));
+
+  // Funções DRD
+  const addDrdTarefa = (texto) => {
+    if (!texto.trim()) return;
+    setDrdData(prev => ({ ...prev, tarefas: [...prev.tarefas, { id: Date.now().toString(), texto, blocoId: null }] }));
+  };
+  const removeDrdTarefa = (id) => {
+    setDrdData(prev => ({ ...prev, tarefas: prev.tarefas.filter(t => t.id !== id) }));
+  };
+  const addDrdBloco = (nome) => {
+    if (!nome.trim()) return;
+    setDrdData(prev => ({ ...prev, blocos: [...prev.blocos, { id: 'b_' + Date.now(), nome }] }));
+  };
+  const removeDrdBloco = (id) => {
+    setDrdData(prev => {
+      const novasTarefas = prev.tarefas.map(t => t.blocoId === id ? { ...t, blocoId: null } : t);
+      const novaDist = { ...prev.distribuicao };
+      Object.keys(novaDist).forEach(k => { if (novaDist[k] === id) delete novaDist[k]; });
+      return { ...prev, blocos: prev.blocos.filter(b => b.id !== id), tarefas: novasTarefas, distribuicao: novaDist };
+    });
+  };
+  const assignTarefaToBloco = (tarefaId, blocoId) => {
+    setDrdData(prev => ({ ...prev, tarefas: prev.tarefas.map(t => t.id === tarefaId ? { ...t, blocoId } : t) }));
+  };
+  const setDrdDistribuicao = (slotKey, slotIndex, blocoId) => {
+    const fullKey = `${slotKey}-${slotIndex}`;
+    setDrdData(prev => {
+      const novaDist = { ...prev.distribuicao, [fullKey]: blocoId };
+      if (slotIndex === 0 && novaDist[slotKey]) delete novaDist[slotKey]; // Limpa dado legado
+      return { ...prev, distribuicao: novaDist };
+    });
+  };
+
+  // ==========================================
+  // GEMINI API HELPERS
+  // ==========================================
+  const callGeminiText = async (prompt, systemInstruction = '') => {
+    const apiKey = ""; 
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+    const payload = { contents: [{ parts: [{ text: prompt }] }] };
+    if (systemInstruction) payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+
+    const fetchWithRetry = async (url, options, retries = 5, delay = 1000) => {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } catch (e) {
+          if (i === retries - 1) throw e;
+          await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+        }
+      }
+    };
+    const data = await fetchWithRetry(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    return data.candidates?.[0]?.content?.parts?.[0]?.text;
+  };
+
+  const callGeminiJSON = async (prompt, schema) => {
+    const apiKey = "";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+    const payload = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: schema }
+    };
+    const fetchWithRetry = async (url, options, retries = 5, delay = 1000) => {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } catch (e) {
+          if (i === retries - 1) throw e;
+          await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+        }
+      }
+    };
+    const data = await fetchWithRetry(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    
+    // Tratamento de segurança para JSON stringificado na resposta
+    let textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    textResult = textResult.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+    return JSON.parse(textResult);
+  };
+
+  // ==========================================
+  // IA: RECURSOS GERAIS
+  // ==========================================
+  const analyzeWithGemini = async () => {
+    setIsAiLoading(true); setAiError(''); setAiResponse('');
+    const systemPrompt = `Você é o mentor do Método Inteligente (focado em produtividade real). Regras estritas: 1. Baseie-se APENAS nestes conceitos: "Macro pro micro", "D.T.Q.", "Ciclo Semanal de domingo", "FPA para dias fora da média", "Batalha foco vs distração", "Lista da paz". 2. Sem autores externos. 3. Seja encorajador e conciso (máx 3 frases).`;
+    
+    let userPrompt = '';
+    if (activeTab === 'drd') userPrompt = `D.R.D.: ${drdData.blocos.length} blocos criados e ${Object.keys(drdData.distribuicao).filter(k=>drdData.distribuicao[k]).length} turnos ocupados. Conselho sobre otimizar a semana através de blocos e evitar a ilusão de multitarefa:`;
+    else if (activeTab === 'dtq') userPrompt = `D.T.Q.: ${dtqList.length} itens. (Ex: ${dtqList.slice(0,3).join(', ')}). Conselho sobre limpeza mental:`;
+    else if (activeTab === 'ciclo') userPrompt = `Ciclo Semanal: Manutenção: ${cicloData.area1.nome}, ${cicloData.area2.nome}. Evolução: ${cicloData.area3.nome}. Conselho sobre planejamento:`;
+    else if (activeTab === 'agenda') userPrompt = `Agenda: ${agendaList.length} compromissos. Conselho sobre disciplina e pontualidade:`;
+    else userPrompt = `FPA hoje: Foco "${fpaData.foco}", Prioridades ${fpaData.prioridades.filter(p=>p.trim()).length}/5. Distração/Solução "${fpaData.evitar}" -> "${fpaData.solucao}". Nota ${fpaData.nota}/10. Conselho sobre dia fora da média:`;
+
+    try {
+      const text = await callGeminiText(userPrompt, systemPrompt);
+      if (text) setAiResponse(text); else setAiError("O modelo não retornou uma resposta válida.");
+    } catch (error) { setAiError("Falha ao comunicar com o mentor IA. Tente novamente."); } 
+    finally { setIsAiLoading(false); }
+  };
+
+  const breakDownDtqItem = async (idx, itemText) => {
+    if (!itemText) return;
+    setBreakingDown(prev => ({ ...prev, [idx]: true }));
+    try {
+      const schema = { type: "ARRAY", items: { type: "STRING" }, description: "2 a 3 passos acionáveis curtos" };
+      const steps = await callGeminiJSON(`Atue como um mentor de produtividade. Quebre a seguinte tarefa em 2 a 3 passos menores, acionáveis e diretos: "${itemText}".`, schema);
+      if (steps && steps.length > 0) {
+        setDtqList(prev => { const newList = [...prev]; newList.splice(idx, 1, ...steps); return newList; });
+        setSaveMessage('✨ Tarefa destrinchada com sucesso!'); setTimeout(() => setSaveMessage(''), 3000);
+      }
+    } catch (err) { console.error("Erro na IA:", err); } 
+    finally { setBreakingDown(prev => ({ ...prev, [idx]: false })); }
+  };
+
+  const suggestCicloTasks = async (areaId, projectName) => {
+    if (!projectName) return;
+    setIsSuggestingTasks(prev => ({ ...prev, [areaId]: true }));
+    try {
+      const schema = { type: "ARRAY", items: { type: "STRING" }, description: "3 tarefas curtas e diretas" };
+      const suggestions = await callGeminiJSON(`Sugira 3 pequenas tarefas altamente acionáveis e práticas para avançar no projeto "${projectName}".`, schema);
+      if (suggestions && suggestions.length > 0) {
+        setCicloData(prev => ({ ...prev, [areaId]: { ...prev[areaId], tarefas: [...prev[areaId].tarefas, ...suggestions] } }));
+        setSaveMessage('✨ Ideias geradas e adicionadas!'); setTimeout(() => setSaveMessage(''), 3000);
+      }
+    } catch (err) { console.error("Erro na IA:", err); } 
+    finally { setIsSuggestingTasks(prev => ({ ...prev, [areaId]: false })); }
+  };
+
+  const predictBattle = async () => {
+    const activePriorities = fpaData.prioridades.filter(p => p.trim());
+    if (activePriorities.length === 0) return;
+    setIsPredictingBattle(true);
+    try {
+      const schema = { type: "OBJECT", properties: { evitar: { type: "STRING" }, solucao: { type: "STRING" } } };
+      const result = await callGeminiJSON(`Baseado nestas prioridades: ${activePriorities.join(', ')}. Qual a maior distração provável e como blindar o foco?`, schema);
+      if (result && result.evitar && result.solucao) {
+        setFpaData(prev => ({ ...prev, evitar: result.evitar, solucao: result.solucao }));
+        setSaveMessage('✨ Batalha detectada e preparada!'); setTimeout(() => setSaveMessage(''), 3000);
+      }
+    } catch (err) { console.error("Erro na IA:", err); } 
+    finally { setIsPredictingBattle(false); }
+  };
+
+  // ==========================================
+  // IA: NOVOS RECURSOS (Priorizador, Reflexão, SOS)
+  // ==========================================
+  const suggestDtqPriorities = async () => {
+    const validItems = dtqList.filter(item => item.trim() !== '');
+    if (validItems.length < 3) return;
+    setIsDtqAiLoading(true); setDtqPriorities([]);
+    try {
+      const schema = {
+        type: "ARRAY",
+        description: "Top 2 ou 3 tarefas mais cruciais",
+        items: {
+          type: "OBJECT",
+          properties: {
+            item: { type: "STRING" },
+            reason: { type: "STRING", description: "Por que deve ser priorizada" }
+          }
+        }
+      }
+      const prompt = `Avalie esta lista de pendências do usuário: ${validItems.join('; ')}. Selecione as 2 ou 3 tarefas que parecem ser mais estratégicas ou urgentes e explique brevemente o porquê.`;
+      const result = await callGeminiJSON(prompt, schema);
+      if (result && result.length > 0) {
+        setDtqPriorities(result);
+        setSaveMessage('✨ Prioridades sugeridas!'); setTimeout(() => setSaveMessage(''), 3000);
+      }
+    } catch (err) { console.error("Erro na IA:", err); }
+    finally { setIsDtqAiLoading(false); }
+  };
+
+  const generateFpaInsight = async () => {
+    setIsFpaInsightLoading(true); setFpaInsight('');
+    try {
+      const prompt = `Avalie o dia de hoje do usuário. Nota: ${fpaData.nota}/10. O que aprendeu: "${fpaData.aprendizado || 'Nada específico'}". Pelo que é grato: ${fpaData.gratidoes.filter(g=>g.trim()).join(', ') || 'Nenhuma gratidão registrada'}. Crie uma frase de encerramento, como um mentor, encorajando o usuário e validando seu esforço diário. Seja curto (1 a 2 frases) e poético.`;
+      const text = await callGeminiText(prompt);
+      if (text) setFpaInsight(text);
+    } catch (err) { console.error("Erro na IA:", err); }
+    finally { setIsFpaInsightLoading(false); }
+  };
+
+  const generateSosRelief = async () => {
+    const validItems = listaDaPaz.filter(i => i.trim() !== '');
+    if (validItems.length === 0) return;
+    setIsSosAiLoading(true); setSosAiMessage('');
+    try {
+      const systemInstruction = "Atue como um mentor estóico, acolhedor e altamente empático. Seu objetivo é ancorar a pessoa no momento presente e tirar o peso de seus shoulders.";
+      const prompt = `O usuário ativou o botão de emergência (SOS). Ele está se sentindo esmagado por estas coisas: ${validItems.join('; ')}. Diga algo compassivo, curto (máximo 3 frases) que mude a perspectiva dele e mostre que ele dará conta, mas que por agora ele só precisa respirar.`;
+      const text = await callGeminiText(prompt, systemInstruction);
+      if (text) setSosAiMessage(text);
+    } catch (err) { console.error("Erro na IA:", err); }
+    finally { setIsSosAiLoading(false); }
+  };
+
+  // ==========================================
+  // COMPONENTES DE ABA
+  // ==========================================
+  const renderDRD = () => {
+    const dias = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    const turnos = ['Manhã', 'Tarde', 'Noite'];
+    
+    const tarefasSoltas = drdData.tarefas.filter(t => !t.blocoId);
+
+    return (
+      <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4">
+        {/* CABEÇALHO DRD */}
+        <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6">
+          <h2 className="text-xl font-bold text-[#010101] flex items-center gap-2">
+            <LayoutTemplate className="w-6 h-6 text-[#A60311]" /> D.R.D. (Descarrega, Reúne, Distribui)
+          </h2>
+          <p className="text-[#010101]/60 text-sm mt-1">Crie o "molde" da sua semana. Agrupe tarefas regulares e crie blocos para evitar a troca constante de contexto.</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* PASSO 1: DESCARREGA */}
+          <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-4">
+            <h3 className="font-bold text-[#010101] flex items-center gap-2 border-b border-[#ABC5CF]/30 pb-2">
+              <span className="bg-[#A60311] text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">1</span> Descarrega
+            </h3>
+            <p className="text-xs text-[#010101]/60">Liste tudo o que você faz com <strong className="text-[#A60311]">regularidade</strong> (não exceções).</p>
+            
+            <div className="flex gap-2">
+              <input 
+                type="text" id="drd-new-task"
+                placeholder="Ex: Responder emails, Reuniões..." 
+                className="flex-1 p-2 border border-[#ABC5CF] rounded-md outline-none focus:border-[#A60311] text-sm text-[#010101]"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { addDrdTarefa(e.target.value); e.target.value = ''; }
+                }}
+              />
+              <button 
+                onClick={() => {
+                  const input = document.getElementById('drd-new-task');
+                  addDrdTarefa(input.value); input.value = '';
+                }}
+                className="p-2 bg-[#ABC5CF]/20 text-[#010101] rounded-md hover:bg-[#ABC5CF]/40 transition-colors"
+              ><Plus className="w-5 h-5" /></button>
+            </div>
+
+            <div className="flex flex-col gap-2 mt-2 max-h-[300px] overflow-y-auto pr-2">
+              {tarefasSoltas.length === 0 && <p className="text-xs text-center text-[#010101]/40 italic py-4">Nenhuma tarefa solta. Descarregue acima.</p>}
+              {tarefasSoltas.map(tarefa => (
+                <div key={tarefa.id} className="flex items-center justify-between bg-[#ABC5CF]/10 p-2 rounded border border-[#ABC5CF]/30 group">
+                  <span className="text-sm font-medium text-[#010101] truncate flex-1">{tarefa.texto}</span>
+                  <div className="flex items-center gap-1 ml-2">
+                    <select 
+                      className="text-xs p-1 bg-white border border-[#ABC5CF]/50 rounded text-[#010101] outline-none cursor-pointer max-w-[120px]"
+                      onChange={(e) => assignTarefaToBloco(tarefa.id, e.target.value)}
+                      value=""
+                    >
+                      <option value="" disabled>Reunir em...</option>
+                      <option value="null">Remover Bloco</option>
+                      {drdData.blocos.map(b => <option key={b.id} value={b.id}>{b.nome}</option>)}
+                    </select>
+                    <button onClick={() => removeDrdTarefa(tarefa.id)} className="text-[#010101]/30 hover:text-[#A60311]"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* PASSO 2: REÚNE */}
+          <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-4">
+            <h3 className="font-bold text-[#010101] flex items-center gap-2 border-b border-[#ABC5CF]/30 pb-2">
+              <span className="bg-[#A60311] text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">2</span> Reúne
+            </h3>
+            <p className="text-xs text-[#010101]/60">Crie blocos por similaridade (intelectual, local ou tipo de tarefa).</p>
+            
+            <div className="flex gap-2">
+              <input 
+                type="text" id="drd-new-block"
+                placeholder="Nome do Bloco (Ex: Bloco de Rua)" 
+                className="flex-1 p-2 border border-[#ABC5CF] rounded-md outline-none focus:border-[#A60311] text-sm text-[#010101] font-bold"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { addDrdBloco(e.target.value); e.target.value = ''; }
+                }}
+              />
+              <button 
+                onClick={() => {
+                  const input = document.getElementById('drd-new-block');
+                  addDrdBloco(input.value); input.value = '';
+                }}
+                className="p-2 bg-[#010101] text-white rounded-md hover:bg-[#A60311] transition-colors"
+              ><Plus className="w-5 h-5" /></button>
+            </div>
+
+            <div className="flex flex-col gap-4 mt-2 max-h-[300px] overflow-y-auto pr-2">
+              {drdData.blocos.length === 0 && <p className="text-xs text-center text-[#010101]/40 italic py-4">Crie seu primeiro bloco acima.</p>}
+              {drdData.blocos.map(bloco => {
+                const tarefasDoBloco = drdData.tarefas.filter(t => t.blocoId === bloco.id);
+                return (
+                  <div key={bloco.id} className="border border-[#ABC5CF]/50 rounded-lg p-3 bg-white shadow-sm">
+                    <div className="flex justify-between items-center mb-2">
+                      <h4 className="font-bold text-sm text-[#A60311]">{bloco.nome}</h4>
+                      <button onClick={() => removeDrdBloco(bloco.id)} className="text-[#010101]/30 hover:text-[#A60311]" title="Excluir Bloco"><Trash2 className="w-4 h-4" /></button>
+                    </div>
+                    <div className="space-y-1">
+                      {tarefasDoBloco.length === 0 && <p className="text-[10px] text-[#010101]/40 italic">Nenhuma tarefa neste bloco.</p>}
+                      {tarefasDoBloco.map(t => (
+                        <div key={t.id} className="flex items-center justify-between text-xs bg-[#F0F4F6] p-1.5 rounded">
+                          <span className="truncate flex-1 text-[#010101]">{t.texto}</span>
+                          <button onClick={() => assignTarefaToBloco(t.id, null)} className="text-[#010101]/40 hover:text-[#A60311] ml-2" title="Remover do Bloco"><X className="w-3 h-3" /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* PASSO 3: DISTRIBUI */}
+        <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-4 overflow-x-auto">
+          <h3 className="font-bold text-[#010101] flex items-center gap-2 border-b border-[#ABC5CF]/30 pb-2">
+            <span className="bg-[#A60311] text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">3</span> Distribui (Molde da Semana)
+          </h3>
+          <p className="text-xs text-[#010101]/60 mb-2">Aloque os blocos nos turnos. A vida real tentará bagunçar, mas este é o seu norte (80/20).</p>
+          
+          <div className="min-w-[800px]">
+            <div className="grid grid-cols-8 gap-2 text-center font-bold text-[#010101]/70 text-sm mb-2">
+              <div></div>
+              {dias.map(dia => <div key={dia} className="pb-2 border-b-2 border-[#A60311]">{dia}</div>)}
+            </div>
+            
+            {turnos.map(turno => (
+              <div key={turno} className="grid grid-cols-8 gap-2 mb-3 items-stretch">
+                <div className="flex items-center justify-end pr-4 font-bold text-sm text-[#010101]/50">{turno}</div>
+                {dias.map(dia => {
+                  const slotKey = `${dia.toLowerCase()}-${turno.toLowerCase()}`;
+                  
+                  return (
+                    <div key={slotKey} className="bg-[#F0F4F6] p-1 rounded-lg border border-[#ABC5CF]/30 min-h-[5.5rem] flex flex-col gap-1 justify-start">
+                      {[0, 1, 2].map(slotIndex => {
+                        const fullKey = `${slotKey}-${slotIndex}`;
+                        // Mantém compatibilidade com dados salvos anteriormente no slot 0
+                        const selectedBlocoId = drdData.distribuicao[fullKey] || (slotIndex === 0 ? drdData.distribuicao[slotKey] : '') || '';
+                        
+                        return (
+                          <select 
+                            key={fullKey}
+                            className={`w-full text-[10px] p-0.5 outline-none rounded bg-white border font-medium cursor-pointer truncate transition-colors ${selectedBlocoId ? 'text-[#A60311] font-bold border-[#A60311]/30 shadow-sm' : 'text-[#010101]/40 border-[#ABC5CF]/40 hover:border-[#ABC5CF]'}`}
+                            value={selectedBlocoId}
+                            onChange={(e) => setDrdDistribuicao(slotKey, slotIndex, e.target.value)}
+                          >
+                            <option value="">Livre</option>
+                            {drdData.blocos.map(b => (
+                              <option key={b.id} value={b.id}>{b.nome}</option>
+                            ))}
+                          </select>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderDTQ = () => (
+    <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#ABC5CF]/30 pb-4">
+        <div>
+          <h2 className="text-xl font-bold text-[#010101] flex items-center gap-2">
+            <Inbox className="w-6 h-6 text-[#A60311]" /> D.T.Q. (Depósito de Tem Que)
+          </h2>
+          <p className="text-[#010101]/60 text-sm mt-1">
+            A maior bola de energia perdida é pensar naquilo na hora que não pode ser feito. Descarregue sua mente aqui.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+          <button 
+            onClick={copyDtqList} 
+            className="whitespace-nowrap flex items-center gap-2 px-4 py-2 bg-white border border-[#ABC5CF] text-[#010101] rounded-lg hover:bg-[#ABC5CF]/10 font-bold transition-colors shadow-sm"
+            title="Copiar todas as tarefas para a área de transferência"
+          >
+            <Copy className="w-4 h-4 text-[#010101]/70" />
+            Copiar Lista
+          </button>
+          <button 
+            onClick={suggestDtqPriorities} 
+            disabled={isDtqAiLoading || dtqList.filter(i=>i.trim()).length < 3} 
+            className="whitespace-nowrap flex items-center gap-2 px-4 py-2 bg-[#ABC5CF]/20 text-[#010101] rounded-lg hover:bg-[#ABC5CF]/40 font-bold transition-colors disabled:opacity-50 shadow-sm"
+            title="Deixe a IA analisar seu DTQ e sugerir por onde começar"
+          >
+            {isDtqAiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-[#A60311]" />}
+            IA: Priorizar
+          </button>
+        </div>
+      </div>
+
+      {/* BANNER DE PRIORIDADES (IA) */}
+      {dtqPriorities.length > 0 && (
+        <div className="bg-[#ABC5CF]/10 p-5 rounded-lg border border-[#ABC5CF] shadow-sm relative animate-in fade-in">
+          <button onClick={() => setDtqPriorities([])} className="absolute top-2 right-2 text-[#010101]/40 hover:text-[#A60311]"><X className="w-4 h-4" /></button>
+          <h4 className="font-bold text-[#010101] flex items-center gap-2 mb-3"><Lightbulb className="w-5 h-5 text-[#A60311]"/> Sugestão Estratégica</h4>
+          <div className="space-y-3">
+            {dtqPriorities.map((p, i) => (
+              <div key={i} className="flex items-start gap-2 text-sm text-[#010101] bg-white p-3 rounded border border-[#ABC5CF]/30 shadow-sm">
+                <span className="font-bold text-[#A60311] shrink-0">{i + 1}.</span>
+                <div><strong>{p.item}</strong><p className="text-xs mt-0.5 opacity-80">{p.reason}</p></div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] text-[#010101]/50 text-right mt-2 font-medium">Considere mover estas para o Ciclo Semanal</p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {dtqList.map((item, idx) => (
+          <div key={`dtq-${idx}`} className="flex flex-col sm:flex-row sm:items-center gap-2 bg-[#ABC5CF]/10 p-2 rounded-lg border border-[#ABC5CF]/30">
+            <input 
+              type="text" 
+              placeholder="O que você 'tem que' fazer? (Pode colar uma lista aqui)"
+              className="flex-1 p-2 bg-transparent outline-none text-[#010101] placeholder-[#010101]/40"
+              value={item}
+              onChange={(e) => updateDtqItem(idx, e.target.value)}
+              onPaste={(e) => handleDtqPaste(e, idx)}
+            />
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <button onClick={() => breakDownDtqItem(idx, item)} disabled={isBreakingDown[idx] || !item} className="p-2 text-[#010101]/50 hover:text-[#A60311] hover:bg-white rounded transition-colors disabled:opacity-50" title="✨ IA: Destrinchar em passos menores">
+                {isBreakingDown[idx] ? <Loader2 className="w-5 h-5 animate-spin text-[#A60311]" /> : <Sparkles className="w-5 h-5" />}
+              </button>
+              <select 
+                className="text-xs p-2 bg-white border border-[#ABC5CF]/50 rounded text-[#010101] outline-none cursor-pointer"
+                onChange={(e) => { if(e.target.value) moveDtqToCiclo(idx, e.target.value); e.target.value = ""; }}
+              >
+                <option value="">Mover para Ciclo...</option>
+                <option value="area1">Área 1 (Manutenção)</option>
+                <option value="area2">Área 2 (Manutenção)</option>
+                <option value="area3">Área 3 (Evolução)</option>
+                <option value="area4">Diversos</option>
+              </select>
+              <button onClick={() => removeDtqItem(idx)} className="p-2 text-[#A60311]/70 hover:text-[#A60311] hover:bg-white rounded transition-colors">
+                <Trash2 className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        ))}
+        <button onClick={addDtqItem} className="w-full py-3 border-2 border-dashed border-[#ABC5CF] text-[#010101]/60 rounded-lg hover:border-[#A60311] hover:text-[#A60311] transition-colors flex justify-center items-center gap-2 font-medium">
+          <Plus className="w-5 h-5" /> Novo "Tem Que"
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderCiclo = () => {
+    const areasConfig = [
+      { id: 'area1', label: '1. Manutenção', theme: { border: 'border-[#A60311]/40', bg: 'bg-[#A60311]/5', bgOpacity: '', textBadge: 'text-white', bgBadge: 'bg-[#A60311]', icon: 'text-[#A60311]', btnText: 'text-[#A60311]', btnHover: 'hover:text-[#010101]' } },
+      { id: 'area2', label: '2. Manutenção', theme: { border: 'border-[#010101]/30', bg: 'bg-[#010101]/5', bgOpacity: '', textBadge: 'text-white', bgBadge: 'bg-[#010101]', icon: 'text-[#010101]', btnText: 'text-[#010101]', btnHover: 'hover:text-[#A60311]' } },
+      { id: 'area3', label: '3. Evolução', theme: { border: 'border-[#ABC5CF]', bg: 'bg-[#ABC5CF]/20', bgOpacity: '', textBadge: 'text-[#010101]', bgBadge: 'bg-[#ABC5CF]', icon: 'text-[#ABC5CF]', btnText: 'text-[#010101]', btnHover: 'hover:text-[#A60311]' } },
+      { id: 'area4', label: '4. Diversos', fixedTitle: true, theme: { border: 'border-[#ABC5CF]/50', bg: 'bg-white', bgOpacity: '', textBadge: 'text-[#010101]/70', bgBadge: 'bg-[#ABC5CF]/30', icon: 'text-[#010101]/40', btnText: 'text-[#010101]/60', btnHover: 'hover:text-[#010101]' } }
+    ];
+
+    return (
+      <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4">
+        <div className="border-b border-[#ABC5CF]/30 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-[#010101] flex items-center gap-2">
+              <CalendarDays className="w-6 h-6 text-[#A60311]" /> Ciclo Semanal
+            </h2>
+            <p className="text-[#010101]/60 text-sm mt-1">A vida não cabe em um dia. Planeje suas semanas aos domingos.</p>
+          </div>
+          <div className="flex items-center gap-3 bg-[#ABC5CF]/20 p-2 rounded-lg text-[#010101]">
+            <button onClick={() => changeWeek(-1)} className="p-1 hover:bg-white rounded transition-colors"><ChevronLeft/></button>
+            <span className="font-bold">Semana {currentWeek}</span>
+            <button onClick={() => changeWeek(1)} className="p-1 hover:bg-white rounded transition-colors"><ChevronRight/></button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {areasConfig.map(area => (
+            <div key={area.id} className={`p-4 rounded-xl border-2 ${area.theme.border} ${area.theme.bg} ${area.theme.bgOpacity}`}>
+              <div className="flex items-center gap-2 mb-3">
+                <span className={`text-xs font-bold uppercase ${area.theme.textBadge} ${area.theme.bgBadge} px-2 py-1 rounded shadow-sm`}>{area.label}</span>
+                {area.fixedTitle ? (
+                  <span className="font-bold text-[#010101]">Diversos</span>
+                ) : (
+                  <div className="flex-1 flex items-center border-b border-[#010101]/20 focus-within:border-[#A60311] transition-colors">
+                    <input 
+                      type="text" placeholder="Nome do Projeto/Papel..." 
+                      className="font-bold bg-transparent outline-none flex-1 w-full text-[#010101]"
+                      value={cicloData[area.id].nome}
+                      onChange={(e) => handleCicloNameChange(area.id, e.target.value)}
+                    />
+                    <button onClick={() => suggestCicloTasks(area.id, cicloData[area.id].nome)} disabled={isSuggestingTasks[area.id] || !cicloData[area.id].nome} className="p-1 text-[#010101]/40 hover:text-[#A60311] disabled:opacity-30 transition-colors" title="✨ IA: Gerar ideias de tarefas">
+                      {isSuggestingTasks[area.id] ? <Loader2 className="w-4 h-4 animate-spin text-[#A60311]" /> : <Sparkles className="w-4 h-4" />}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="space-y-2">
+                {cicloData[area.id].tarefas.map((task, idx) => (
+                  <div key={`${area.id}-${idx}`} className="flex items-center gap-2 bg-white p-1.5 rounded border border-[#ABC5CF]/40 shadow-sm">
+                    <ArrowRight className={`w-4 h-4 ${area.theme.icon} shrink-0`} />
+                    <input 
+                      type="text" placeholder="Ação concreta..."
+                      className="flex-1 text-sm bg-transparent outline-none text-[#010101]"
+                      value={task} onChange={(e) => updateCicloTask(area.id, idx, e.target.value)}
+                    />
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => moveCicloToDtq(area.id, idx)} disabled={!task.trim()} className="text-[#010101]/30 hover:text-[#010101] disabled:opacity-30" title="Devolver ao D.T.Q."><Inbox className="w-4 h-4"/></button>
+                      <button onClick={() => moveCicloToFpa(area.id, idx)} disabled={!task.trim()} className="text-[#010101]/30 hover:text-[#A60311] disabled:opacity-30" title="Enviar para F.P.A. (Foco do Dia)"><Target className="w-4 h-4"/></button>
+                      <button onClick={() => removeCicloTask(area.id, idx)} className="text-[#010101]/30 hover:text-[#A60311]"><Trash2 className="w-4 h-4"/></button>
+                    </div>
+                  </div>
+                ))}
+                <button onClick={() => addCicloTask(area.id)} className={`text-xs font-bold ${area.theme.btnText} ${area.theme.btnHover} flex items-center gap-1 mt-2 transition-colors`}>
+                  <Plus className="w-3 h-3"/> Adicionar Ação
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderFPA = () => (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-4">
+      {/* LADO ESQUERDO: PLANEJAMENTO */}
+      <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-6">
+        <div className="border-b border-[#ABC5CF]/30 pb-4">
+          <h2 className="text-xl font-bold text-[#010101] flex items-center gap-2">
+            <span className="bg-[#A60311] text-white p-1.5 rounded-md text-sm shadow-sm">1</span> Organização (Noite Anterior)
+          </h2>
+        </div>
+
+        <div>
+          <label className="block font-bold mb-2 text-[#010101]">Foco do Dia</label>
+          <input type="text" placeholder="Ex: Ser pontual, Ter alegria..." className="w-full p-3 border border-[#ABC5CF] rounded-lg focus:ring-2 focus:ring-[#A60311] focus:border-[#A60311] outline-none text-[#010101]" value={fpaData.foco} onChange={(e) => handleFpaChange('foco', e.target.value)} />
+        </div>
+
+        <div>
+          <label className="block font-bold mb-2 text-[#010101]">Propósito Inabalável</label>
+          <div className="space-y-3">
+            {['Eu', 'Nós', 'Todos Nós'].map((label, idx) => (
+              <div key={`proposito-${idx}`} className="flex items-center gap-3">
+                <span className="text-xs font-bold text-[#A60311] bg-[#A60311]/10 px-2 py-1.5 rounded w-24 text-center shrink-0 border border-[#A60311]/20">
+                  {label}
+                </span>
+                <input 
+                  type="text" 
+                  className="w-full p-2 border-b border-[#ABC5CF]/50 bg-transparent focus:border-[#A60311] outline-none text-[#010101] text-sm" 
+                  value={(fpaData.proposito || ['', '', ''])[idx]} 
+                  onChange={(e) => handleFpaArrayChange('proposito', idx, e.target.value)} 
+                  placeholder={`Por que isso importa para ${label === 'Eu' ? 'mim' : label.toLowerCase()}?`}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block font-bold mb-2 text-[#010101]">
+            5 Prioridades <span className="text-xs font-normal text-[#010101]/50">(Puxe do seu Ciclo Semanal)</span>
+          </label>
+          <div className="space-y-3">
+            {fpaData.prioridades.map((prioridade, idx) => {
+              const isCompleted = fpaData.prioridadesConcluidas?.[idx] || false;
+              return (
+                <div key={`prio-${idx}`} className={`flex items-center gap-3 transition-opacity ${isCompleted ? 'opacity-70' : ''}`}>
+                  <button 
+                    onClick={() => toggleFpaPriority(idx)}
+                    disabled={!prioridade.trim()}
+                    className={`flex-shrink-0 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold transition-colors ${isCompleted ? 'bg-[#A60311] border-[#A60311] text-white shadow-sm' : 'bg-[#ABC5CF]/20 border-[#ABC5CF]/50 text-[#010101]/60 hover:bg-[#ABC5CF]/40'} disabled:opacity-50 disabled:cursor-not-allowed`}
+                    title={isCompleted ? "Desmarcar" : "Marcar como concluído"}
+                  >
+                    {isCompleted ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><polyline points="20 6 9 17 4 12"></polyline></svg> : idx + 1}
+                  </button>
+                  <input 
+                    type="text" 
+                    placeholder={`Prioridade ${idx + 1}`} 
+                    className={`w-full p-2 border-b bg-transparent outline-none transition-all text-[#010101] ${isCompleted ? 'line-through text-[#010101]/40 border-transparent focus:border-transparent' : 'border-[#ABC5CF]/50 focus:border-[#A60311]'}`} 
+                    value={prioridade} 
+                    onChange={(e) => handleFpaArrayChange('prioridades', idx, e.target.value)} 
+                  />
+                  <select 
+                    className="text-xs p-1.5 bg-white border border-[#ABC5CF]/50 rounded text-[#010101]/70 outline-none cursor-pointer hover:border-[#A60311] disabled:opacity-50 transition-colors"
+                    disabled={!prioridade.trim() || isCompleted}
+                    onChange={(e) => { if(e.target.value) moveFpaToCiclo(idx, e.target.value); e.target.value = ""; }}
+                  >
+                    <option value="">Para Ciclo...</option>
+                    <option value="area1">Área 1</option>
+                    <option value="area2">Área 2</option>
+                    <option value="area3">Área 3</option>
+                    <option value="area4">Diversos</option>
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="bg-[#ABC5CF]/10 p-4 rounded-lg border border-[#ABC5CF]/40">
+          <div className="flex justify-between items-center mb-3">
+            <h3 className="font-bold text-[#010101]">Batalha: Foco vs Distração</h3>
+            <button onClick={predictBattle} disabled={isPredictingBattle || fpaData.prioridades.filter(p=>p.trim()).length === 0} className="text-xs flex items-center gap-1 text-[#010101] bg-white hover:bg-[#ABC5CF]/30 border border-[#ABC5CF] px-2 py-1 rounded transition-colors disabled:opacity-50 font-medium shadow-sm" title="✨ IA: Prever gargalos com base nas prioridades">
+              {isPredictingBattle ? <Loader2 className="w-3 h-3 animate-spin text-[#A60311]" /> : <Sparkles className="w-3 h-3 text-[#A60311]" />} IA: Prever
+            </button>
+          </div>
+          <div className="space-y-4">
+            <div><label className="block text-sm font-bold text-[#010101]/70 mb-1">Evitar:</label><input type="text" className="w-full p-2 border border-[#ABC5CF] rounded-md outline-none focus:border-[#A60311] text-[#010101]" value={fpaData.evitar} onChange={(e) => handleFpaChange('evitar', e.target.value)} /></div>
+            <div><label className="block text-sm font-bold text-[#010101]/70 mb-1">Solução:</label><input type="text" className="w-full p-2 border border-[#ABC5CF] rounded-md outline-none focus:border-[#A60311] text-[#010101]" value={fpaData.solucao} onChange={(e) => handleFpaChange('solucao', e.target.value)} /></div>
+          </div>
+        </div>
+
+        <div>
+          <div className="flex justify-between items-center mb-2">
+            <label className="font-bold text-[#010101]">Extras <span className="text-xs font-normal text-[#010101]/50">(Surgiram no dia)</span></label>
+            <button onClick={addFpaExtra} className="text-xs flex items-center gap-1 text-[#010101] bg-[#ABC5CF]/30 hover:bg-[#ABC5CF]/50 px-2 py-1 rounded font-medium transition-colors"><Plus className="w-3 h-3 text-[#A60311]" /> Add</button>
+          </div>
+          <div className="space-y-2">
+            {fpaData.extras.map((extra, idx) => (
+              <div key={`extra-${idx}`} className="flex items-center gap-2">
+                <input type="text" className="w-full p-2 text-sm border border-[#ABC5CF]/50 rounded-md outline-none text-[#010101] focus:border-[#A60311]" value={extra} onChange={(e) => updateFpaExtra(idx, e.target.value)} />
+                <button onClick={() => removeFpaExtra(idx)} className="p-2 text-[#010101]/40 hover:text-[#A60311]"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* LADO DIREITO: AVALIAÇÃO */}
+      <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-6">
+        <div className="border-b border-[#ABC5CF]/30 pb-4">
+          <h2 className="text-xl font-bold text-[#010101] flex items-center gap-2">
+            <span className="bg-[#010101] text-white p-1.5 rounded-md text-sm shadow-sm">2</span> Avaliação (Final do Dia)
+          </h2>
+        </div>
+
+        <div>
+          <label className="block font-bold mb-2 text-[#010101]">Como foi meu dia? <span className="text-sm font-normal text-[#010101]/50">(Sentimento)</span></label>
+          <div className="flex items-center gap-4">
+            <input type="range" min="0" max="10" className="w-full h-2 bg-[#ABC5CF]/40 rounded-lg appearance-none cursor-pointer accent-[#A60311]" value={fpaData.nota} onChange={(e) => handleFpaChange('nota', parseInt(e.target.value))} />
+            <div className="w-12 h-12 bg-[#ABC5CF]/20 text-[#010101] rounded-full flex items-center justify-center font-bold text-xl border-2 border-[#ABC5CF] shadow-sm">{fpaData.nota}</div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block font-bold mb-2 text-[#010101]">O que aprendi hoje?</label>
+          <textarea rows="4" className="w-full p-3 border border-[#ABC5CF] rounded-lg focus:ring-2 focus:ring-[#A60311] focus:border-[#A60311] outline-none resize-none text-[#010101]" value={fpaData.aprendizado} onChange={(e) => handleFpaChange('aprendizado', e.target.value)} />
+        </div>
+
+        <div>
+          <label className="block font-bold mb-2 text-[#010101]">3 Gratidões do Dia</label>
+          <div className="space-y-3">
+            {fpaData.gratidoes.map((gratidao, idx) => (
+              <div key={`gratidao-${idx}`} className="flex items-center gap-3">
+                <span className="text-[#A60311]">❤️</span>
+                <input type="text" className="w-full p-2 border-b border-[#ABC5CF]/50 bg-transparent focus:border-[#A60311] outline-none text-[#010101]" value={gratidao} onChange={(e) => handleFpaArrayChange('gratidoes', idx, e.target.value)} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* MÓDULO IA: REFLEXÃO DO DIA */}
+        <div className="mt-auto pt-4 border-t border-[#ABC5CF]/30">
+          <button 
+            onClick={generateFpaInsight} 
+            disabled={isFpaInsightLoading || !fpaData.aprendizado} 
+            className="w-full py-3 bg-[#010101] text-white rounded-lg hover:bg-[#A60311] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md"
+          >
+            {isFpaInsightLoading ? <Loader2 className="w-5 h-5 animate-spin"/> : <Sparkles className="w-5 h-5 text-[#ABC5CF]"/>} 
+            IA: Reflexão de Encerramento
+          </button>
+          
+          {fpaInsight && (
+            <div className="mt-4 p-5 bg-[#A60311] text-white rounded-lg shadow-inner relative animate-in fade-in zoom-in-95">
+               <Brain className="w-6 h-6 text-white/30 absolute top-3 right-3" />
+               <p className="italic text-sm leading-relaxed pr-6 font-medium">"{fpaInsight}"</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderAgenda = () => {
+    const year = agendaCurrentMonth.getFullYear();
+    const month = agendaCurrentMonth.getMonth();
+    const monthName = agendaCurrentMonth.toLocaleString('pt-BR', { month: 'long', year: 'numeric' });
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstDay = new Date(year, month, 1).getDay();
+    const blanks = Array.from({ length: firstDay }, (_, i) => i);
+    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+    const changeMonth = (offset) => setAgendaCurrentMonth(new Date(year, month + offset, 1));
+    const getFormattedDateStr = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+    const getEventsForDate = (dateStr) => {
+      return agendaList.filter(ev => {
+        if (ev.date === dateStr) return true;
+        if (ev.recurring === 'monthly') {
+          const evDay = ev.date.split('-')[2]; const targetDay = dateStr.split('-')[2];
+          return evDay === targetDay && ev.date <= dateStr;
+        }
+        return false;
+      });
+    };
+
+    const selectedDateEvents = getEventsForDate(agendaSelectedDate);
+    const handleAddAgendaEvent = () => {
+      if (!newEvent.title.trim()) return;
+      setAgendaList(prev => [...prev, { id: Date.now().toString(), title: newEvent.title, date: agendaSelectedDate, recurring: newEvent.recurring }]);
+      setNewEvent({ title: '', recurring: 'none' });
+    };
+    const handleRemoveEvent = (id) => setAgendaList(prev => prev.filter(e => e.id !== id));
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4">
+        {/* LADO ESQUERDO: CALENDÁRIO */}
+        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between border-b border-[#ABC5CF]/30 pb-4">
+            <h2 className="text-xl font-bold text-[#010101] flex items-center gap-2">
+              <CalendarClock className="w-6 h-6 text-[#A60311]" /> Calendário
+            </h2>
+            <div className="flex items-center gap-3 bg-[#ABC5CF]/20 p-1 rounded-lg text-[#010101]">
+              <button onClick={() => changeMonth(-1)} className="p-2 hover:bg-white rounded transition-colors"><ChevronLeft className="w-4 h-4" /></button>
+              <span className="font-bold w-32 text-center capitalize">{monthName}</span>
+              <button onClick={() => changeMonth(1)} className="p-2 hover:bg-white rounded transition-colors"><ChevronRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center font-bold text-[#010101]/50 text-sm mb-2 mt-2">
+            <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2">
+            {blanks.map(b => <div key={`blank-${b}`} className="p-2 border border-transparent"></div>)}
+            {days.map(d => {
+              const dateStr = getFormattedDateStr(year, month, d);
+              const isSelected = agendaSelectedDate === dateStr;
+              const isToday = currentDate === dateStr;
+              const dayEvents = getEventsForDate(dateStr);
+              
+              return (
+                <div 
+                  key={d} 
+                  onClick={() => setAgendaSelectedDate(dateStr)}
+                  className={`min-h-[80px] p-2 border rounded-lg cursor-pointer transition-all flex flex-col ${isSelected ? 'border-[#A60311] bg-[#A60311]/5 shadow-sm ring-1 ring-[#A60311]' : 'border-[#ABC5CF]/40 hover:border-[#ABC5CF] hover:bg-[#ABC5CF]/10'} ${isToday && !isSelected ? 'bg-[#010101]/5 border-[#010101]/20' : ''}`}
+                >
+                  <div className={`text-right font-bold text-sm ${isSelected ? 'text-[#A60311]' : isToday ? 'text-[#010101]' : 'text-[#010101]/60'}`}>{d}</div>
+                  <div className="flex-1 mt-1 flex flex-col gap-1 overflow-y-auto">
+                    {dayEvents.slice(0, 3).map(ev => (
+                      <div key={`${d}-${ev.id}`} className="text-[10px] bg-white border border-[#ABC5CF]/50 px-1 py-0.5 rounded text-[#010101] truncate flex items-center gap-1 shadow-sm font-medium">
+                        {ev.recurring === 'monthly' && <Repeat className="w-2 h-2 text-[#A60311] shrink-0" />} {ev.title}
+                      </div>
+                    ))}
+                    {dayEvents.length > 3 && <div className="text-[10px] text-[#010101]/50 text-center font-bold">+{dayEvents.length - 3} mais</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* LADO DIREITO: COMPROMISSOS DO DIA */}
+        <div className="bg-white rounded-xl shadow-sm border border-[#ABC5CF]/40 p-6 flex flex-col gap-6">
+          <div className="border-b border-[#ABC5CF]/30 pb-4">
+            <h3 className="text-lg font-bold text-[#010101] capitalize">
+              {new Date(agendaSelectedDate + 'T00:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </h3>
+            <p className="text-sm text-[#010101]/60">Eventos e tarefas recorrentes</p>
+          </div>
+
+          <div className="flex-1 flex flex-col gap-3 min-h-[200px]">
+            {selectedDateEvents.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-[#010101]/30 text-center">
+                <CalendarClock className="w-12 h-12 mb-2 opacity-50" />
+                <p className="font-medium">Nenhum compromisso<br/>neste dia.</p>
+              </div>
+            ) : (
+              selectedDateEvents.map(ev => (
+                <div key={`side-${ev.id}`} className="p-3 bg-[#ABC5CF]/10 border border-[#ABC5CF]/40 rounded-lg flex items-start justify-between gap-2 group">
+                  <div className="flex flex-col">
+                    <span className="font-bold text-[#010101] text-sm">{ev.title}</span>
+                    {ev.recurring === 'monthly' && <span className="text-[10px] font-bold text-[#A60311] bg-[#A60311]/10 px-1.5 py-0.5 rounded w-max mt-1 flex items-center gap-1"><Repeat className="w-3 h-3" /> Todo dia {ev.date.split('-')[2]}</span>}
+                  </div>
+                  <button onClick={() => handleRemoveEvent(ev.id)} className="text-[#010101]/30 hover:text-[#A60311] opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="border-t border-[#ABC5CF]/30 pt-4 mt-auto">
+            <h4 className="font-bold text-sm text-[#010101] mb-3">Adicionar à Agenda</h4>
+            <div className="flex flex-col gap-2">
+              <input 
+                type="text" 
+                placeholder="Ex: Pagar luz, Médico..." 
+                className="w-full p-2 border border-[#ABC5CF] rounded-md outline-none focus:border-[#A60311] text-[#010101] text-sm"
+                value={newEvent.title}
+                onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
+              />
+              <div className="flex items-center gap-2 text-sm">
+                <select 
+                  className="p-2 border border-[#ABC5CF] rounded-md outline-none bg-white focus:border-[#A60311] text-[#010101] flex-1 font-medium"
+                  value={newEvent.recurring}
+                  onChange={(e) => setNewEvent({ ...newEvent, recurring: e.target.value })}
+                >
+                  <option value="none">Ocorrerá 1 vez</option>
+                  <option value="monthly">Repetir Mensalmente</option>
+                </select>
+                <button 
+                  onClick={handleAddAgendaEvent} disabled={!newEvent.title.trim()}
+                  className="p-2 bg-[#A60311] text-white rounded-md hover:bg-[#8a020e] disabled:opacity-50 transition-colors shadow-sm"
+                ><Plus className="w-5 h-5" /></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F0F4F6] text-[#010101] font-sans pb-12 relative">
+      <header className="bg-[#010101] text-white p-6 shadow-md border-b-4 border-[#A60311]">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Brain className="w-8 h-8 text-[#ABC5CF]" />
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Método Inteligente</h1>
+              <p className="text-[#ABC5CF] text-sm font-medium">Do Macro para o Micro</p>
+            </div>
+          </div>
+          
+          <div className="flex bg-white/10 border border-[#ABC5CF]/20 rounded-lg p-1 overflow-x-auto shadow-inner">
+            <button onClick={() => setActiveTab('drd')} className={`whitespace-nowrap px-4 py-2 rounded-md font-bold transition-colors ${activeTab === 'drd' ? 'bg-[#A60311] text-white shadow-md' : 'text-[#ABC5CF] hover:text-white'}`}>D.R.D.</button>
+            <button onClick={() => setActiveTab('dtq')} className={`whitespace-nowrap px-4 py-2 rounded-md font-bold transition-colors ${activeTab === 'dtq' ? 'bg-[#A60311] text-white shadow-md' : 'text-[#ABC5CF] hover:text-white'}`}>D.T.Q.</button>
+            <button onClick={() => setActiveTab('ciclo')} className={`whitespace-nowrap px-4 py-2 rounded-md font-bold transition-colors ${activeTab === 'ciclo' ? 'bg-[#A60311] text-white shadow-md' : 'text-[#ABC5CF] hover:text-white'}`}>Ciclo Semanal</button>
+            <button onClick={() => setActiveTab('agenda')} className={`whitespace-nowrap px-4 py-2 rounded-md font-bold transition-colors ${activeTab === 'agenda' ? 'bg-[#A60311] text-white shadow-md' : 'text-[#ABC5CF] hover:text-white'}`}>Agenda</button>
+            <button onClick={() => setActiveTab('fpa')} className={`whitespace-nowrap px-4 py-2 rounded-md font-bold transition-colors ${activeTab === 'fpa' ? 'bg-[#A60311] text-white shadow-md' : 'text-[#ABC5CF] hover:text-white'}`}>F.P.A.</button>
+            <div className="w-px bg-[#ABC5CF]/30 mx-2 my-1"></div>
+            <button onClick={() => setIsSosOpen(true)} className="whitespace-nowrap px-4 py-2 rounded-md font-bold transition-colors bg-[#A60311] hover:bg-[#8a020e] text-white flex items-center gap-2 shadow-md">
+              <LifeBuoy className="w-4 h-4" /> SOS
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {activeTab === 'fpa' && (
+        <div className="bg-[#010101] border-b border-[#ABC5CF]/20 text-white p-3 shadow-sm flex justify-center items-center gap-4">
+          <button onClick={() => changeDate(-1)} className="p-1 hover:bg-[#A60311] rounded-full transition-colors"><ChevronLeft /></button>
+          <input type="date" value={currentDate} onChange={(e) => setCurrentDate(e.target.value)} className="bg-transparent font-bold outline-none cursor-pointer text-center text-[#ABC5CF] focus:text-white" />
+          <button onClick={() => changeDate(1)} className="p-1 hover:bg-[#A60311] rounded-full transition-colors"><ChevronRight /></button>
+        </div>
+      )}
+
+      <main className="max-w-6xl mx-auto mt-8 px-4">
+        {/* Toast flutuante para avisos e IA */}
+        {saveMessage && (
+          <div className="fixed bottom-6 right-6 z-50 p-4 bg-[#010101] text-white rounded-xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 border border-[#ABC5CF]/30">
+            <Sparkles className="w-5 h-5 text-[#ABC5CF]" />
+            <span className="font-bold">{saveMessage}</span>
+          </div>
+        )}
+
+        {activeTab === 'drd' && renderDRD()}
+        {activeTab === 'dtq' && renderDTQ()}
+        {activeTab === 'ciclo' && renderCiclo()}
+        {activeTab === 'agenda' && renderAgenda()}
+        {activeTab === 'fpa' && renderFPA()}
+
+        <div className="mt-8 flex justify-center text-sm font-bold text-[#010101]/50">
+          {isSaving ? (
+            <span className="flex items-center gap-2 text-[#ABC5CF]"><Loader2 className="w-4 h-4 animate-spin" /> Sincronizando com a nuvem...</span>
+          ) : (
+            <span className="flex items-center gap-2 text-[#A60311]"><CheckCircle2 className="w-4 h-4" /> Todas as alterações salvas na nuvem</span>
+          )}
+        </div>
+        {!user && <p className="text-center text-xs text-[#A60311] mt-2 font-bold">Autenticando com o banco de dados...</p>}
+
+        <div className="mt-8 bg-[#010101] rounded-xl shadow-lg p-6 text-white mb-12 border border-[#ABC5CF]/20">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="flex items-start gap-4">
+              <div className="bg-white/10 p-3 rounded-lg backdrop-blur-sm"><Brain className="w-8 h-8 text-[#A60311]" /></div>
+              <div>
+                <h3 className="text-xl font-bold">Mentor IA</h3>
+                <p className="text-[#ABC5CF] text-sm mt-1 max-w-xl font-medium">Receba um conselho focado no Método Inteligente baseado na ferramenta que você está visualizando agora ({activeTab.toUpperCase()}).</p>
+              </div>
+            </div>
+            <button onClick={analyzeWithGemini} disabled={isAiLoading} className="whitespace-nowrap px-6 py-3 bg-[#A60311] text-white font-bold rounded-lg shadow-md hover:bg-[#8a020e] transition-colors flex items-center gap-2 disabled:opacity-80">
+              {isAiLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
+              Analisar {activeTab.toUpperCase()}
+            </button>
+          </div>
+
+          {(aiResponse || aiError) && (
+            <div className="mt-6 pt-6 border-t border-[#ABC5CF]/20">
+              {aiError ? (
+                <div className="flex items-center gap-2 text-[#A60311]"><AlertCircle className="w-5 h-5" /><p className="font-bold">{aiError}</p></div>
+              ) : (
+                <div className="bg-[#ABC5CF]/10 p-5 rounded-lg border border-[#ABC5CF]/30 relative">
+                  <p className="text-lg italic leading-relaxed text-[#ABC5CF] font-medium">"{aiResponse}"</p>
+                  <span className="absolute bottom-2 right-4 text-xs font-bold text-[#A60311]">Powered by Gemini</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* =========================================
+          MODAL: LISTA DA PAZ (OVERLAY SOS)
+          ========================================= */}
+      {isSosOpen && (
+        <div className="fixed inset-0 bg-[#010101]/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col border-4 border-[#A60311]">
+            
+            <div className="bg-[#A60311] p-6 text-white text-center relative">
+              <button onClick={() => setIsSosOpen(false)} className="absolute top-4 right-4 bg-black/20 p-2 rounded-full hover:bg-black/40 transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+              <LifeBuoy className="w-12 h-12 mx-auto mb-3 opacity-90 text-white" />
+              <h2 className="text-2xl font-bold">Lista da Paz (SOS)</h2>
+              <p className="text-white/80 text-sm mt-2 opacity-90 leading-relaxed font-medium">
+                Está tomando "caixote"? A vida tá te engolindo? Desligue a linha de produção. Seus métodos normais estão pausados.
+              </p>
+            </div>
+
+            <div className="p-6 bg-[#F0F4F6] flex-1 flex flex-col gap-5">
+               <p className="text-sm text-[#010101]/70 text-center font-bold">
+                 Escreva <strong className="text-[#A60311]">APENAS de 1 a 4 coisas</strong> que estão destruindo a sua paz agora. Não é um DTQ, é o seu resgate.
+               </p>
+               
+               <div className="space-y-3">
+                 {listaDaPaz.map((item, idx) => (
+                   <div key={`paz-${idx}`} className="flex items-center gap-2 bg-white p-2 border border-[#ABC5CF]/50 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-[#A60311] transition-shadow">
+                      <div className="w-6 h-6 rounded-full bg-[#A60311]/10 text-[#A60311] flex items-center justify-center text-xs font-bold shrink-0">{idx + 1}</div>
+                      <input
+                        type="text" placeholder="O que está tirando sua paz?"
+                        className="flex-1 p-2 bg-transparent outline-none text-[#010101] font-bold placeholder-[#010101]/40"
+                        value={item}
+                        onChange={(e) => { const newL = [...listaDaPaz]; newL[idx] = e.target.value; updateListaDaPaz(newL); }}
+                        autoFocus={idx === listaDaPaz.length - 1}
+                      />
+                      <button onClick={() => removePazItem(idx)} className="p-2 text-[#010101]/30 hover:text-[#A60311] rounded transition-colors" title="Resolvido! (Comprar paz)">
+                        <CheckCircle2 className="w-5 h-5" />
+                      </button>
+                   </div>
+                 ))}
+                 
+                 {listaDaPaz.length < 4 && (
+                   <button onClick={() => updateListaDaPaz([...listaDaPaz, ''])} className="w-full py-3 border-2 border-dashed border-[#ABC5CF] text-[#010101]/60 rounded-lg hover:border-[#A60311] hover:text-[#A60311] hover:bg-[#A60311]/5 transition-colors flex justify-center items-center gap-2 font-bold text-sm">
+                     <Plus className="w-4 h-4" /> Adicionar na Lista da Paz ({4 - listaDaPaz.length} restantes)
+                   </button>
+                 )}
+                 {listaDaPaz.length >= 4 && (
+                   <p className="text-center text-xs text-[#A60311] font-bold mt-2">Limite de 4 itens atingido. Foque apenas nisso para voltar a ter paz.</p>
+                 )}
+               </div>
+            </div>
+
+            {/* IA: RESGATE MENTAL */}
+            {listaDaPaz.filter(i=>i.trim()).length > 0 && (
+              <div className="px-6 pb-4 bg-[#F0F4F6] border-b border-[#ABC5CF]/30">
+                <button 
+                  onClick={generateSosRelief} disabled={isSosAiLoading} 
+                  className="w-full py-3 bg-[#010101] text-white hover:bg-[#010101]/80 rounded-lg font-bold flex justify-center items-center gap-2 transition-colors disabled:opacity-50 shadow-sm"
+                >
+                  {isSosAiLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5 text-[#ABC5CF]" />}
+                  IA: Resgate Mental
+                </button>
+                {sosAiMessage && (
+                  <div className="mt-3 p-4 bg-white border border-[#ABC5CF]/50 rounded-lg text-[#010101] text-sm leading-relaxed shadow-inner relative animate-in zoom-in-95">
+                    <p className="italic font-medium">"{sosAiMessage}"</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="bg-white p-4">
+               <button onClick={() => setIsSosOpen(false)} className="w-full py-3 bg-transparent text-[#010101] border-2 border-[#010101] rounded-lg font-bold hover:bg-[#010101] hover:text-white transition-colors">
+                 Esconder e Voltar ao Foco
+               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
